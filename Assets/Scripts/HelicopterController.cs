@@ -13,9 +13,22 @@ public class HelicopterController : MonoBehaviour
     private Rigidbody2D rb;
     private Vector2 input;
     private GameManager gm;
+    private SpriteRenderer sr;
+    private Coroutine deliverCoroutine;
+    [SerializeField] private GameObject fullPopupPrefab;
+    [SerializeField] private Vector3 fullPopupOffset = new Vector3(0f, 1.2f, 0f);
+    [SerializeField] private AudioSource deliverAudio;
+    [SerializeField] private AudioSource flightAudio;
+
+    private void Start()
+    {
+        if (flightAudio != null)
+            flightAudio.Play();
+    }
 
     private void Awake()
     {
+        sr = GetComponent<SpriteRenderer>();
         rb = GetComponent<Rigidbody2D>();
         rb.gravityScale = 0f;
 
@@ -30,12 +43,22 @@ public class HelicopterController : MonoBehaviour
         if (gm != null && !gm.IsGameActive())
         {
             input = Vector2.zero;
+
+            if (flightAudio != null && flightAudio.isPlaying)
+                flightAudio.Stop();
+
             return;
         }
         float x = Input.GetAxisRaw("Horizontal");
         float y = Input.GetAxisRaw("Vertical");
 
         input = new Vector2(x, y);
+
+        if (sr != null)
+        {
+            if (x < 0f) sr.flipX = true;      // face left
+            else if (x > 0f) sr.flipX = false; // face right
+        }
 
         if (input.sqrMagnitude > 1f)
             input = input.normalized;
@@ -49,17 +72,20 @@ public class HelicopterController : MonoBehaviour
 
     private void OnTriggerEnter2D(Collider2D other)
     {
-        Debug.Log("TRIGGER ENTER with: " + other.name + " tag=" + other.tag);
         if (gm == null) return;
 
         if (other.CompareTag("Soldier"))
         {
             if (!gm.CanPickUpSoldier())
+            {
+                if (fullPopupPrefab != null)
+                    Instantiate(fullPopupPrefab, transform.position + fullPopupOffset, Quaternion.identity);
+
                 return;
+            }
 
             gm.PickUpSoldier();
 
-            // Play pickup sound
             if (pickupAudio != null)
                 pickupAudio.Play();
 
@@ -67,11 +93,21 @@ public class HelicopterController : MonoBehaviour
         }
         else if (other.CompareTag("Hospital"))
         {
-            gm.DeliverToHospital();
+            if (gm.GetOnboardCount() > 0)
+            {
+                if (deliverAudio != null)
+                {
+                    if (deliverCoroutine != null)
+                        StopCoroutine(deliverCoroutine);
+
+                    deliverCoroutine = StartCoroutine(PlayDeliverForSeconds(2f));
+                }
+
+                gm.DeliverToHospital();
+            }
         }
         else if (other.CompareTag("Tree"))
         {
-            Debug.Log("HIT TREE -> GAME OVER");
             gm.GameOver();
         }
     }
@@ -85,5 +121,11 @@ public class HelicopterController : MonoBehaviour
         {
             gm.GameOver();
         }
+    }
+    private System.Collections.IEnumerator PlayDeliverForSeconds(float seconds)
+    {
+        deliverAudio.Play();
+        yield return new WaitForSeconds(seconds);
+        deliverAudio.Stop();
     }
 }

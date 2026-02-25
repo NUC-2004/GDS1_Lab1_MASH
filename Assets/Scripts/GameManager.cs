@@ -55,6 +55,12 @@ public class GameManager : MonoBehaviour
         RefreshUI();
     }
 
+    public void ShowFull()
+    {
+        if (messageText != null)
+            messageText.text = "FULL!";
+    }
+    
     public void DeliverToHospital()
     {
         if (gameOver || gameWon) return;
@@ -82,9 +88,14 @@ public class GameManager : MonoBehaviour
     private void WinGame()
     {
         gameWon = true;
-        if (messageText != null) messageText.text = "YOU WIN!";
+        if (messageText != null) messageText.text = "YOU WIN!Press R to replay";
     }
 
+    public int GetOnboardCount()
+    {
+        return onboardCount;
+    }
+    
     private void RefreshUI()
     {
         if (onboardText != null)
